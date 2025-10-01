@@ -111,16 +111,21 @@ class MyFramework:
 
                     # Part 2 Middleware Execution Chain
                     final_handler = handler
-                    for mw in reversed(self.middlewares):  # reverse order
+                    #wrap around final handler
+                    for mw in reversed(self.middlewares):  # reverse order(like an onion, first added should run first)
                         next_handler = final_handler
+                        #creates a new function (wrapper) for each middleware
+                        # ensures the middleware (mw) calls the next item in the chain (nxt)
                         def make_wrapper(mw, nxt):
                             def wrapper(**kw):
                                 return mw(environ, kw, nxt)
                             return wrapper
+                        #create chain
                         final_handler = make_wrapper(mw, next_handler)
 
                     # Run the final wrapped handler
                     response_text = final_handler(**kwargs)
+                    #check for html
                     content_type = "text/html" if response_text.strip().startswith("<") else "text/plain"
                     start_response("200 OK", [("Content-Type", content_type)])
                     return [response_text.encode("utf-8")]
@@ -138,13 +143,19 @@ class MyFramework:
     def _add_route(self, method, path):
         param_names = []
         regex_parts = []
+        #iterates over each segment of the path(removing slashes)
         for part in path.strip("/").split("/"):
+            #check if segment is a variable (<name>)
             if part.startswith("<") and part.endswith(">"):
+                #removing brackets ( )
                 name = part[1:-1]
                 param_names.append(name)
+                #add regex pattern that maches one or more chars exept slashs
                 regex_parts.append("([^/]+)")
             else:
+                #static part like 'hello' ....
                 regex_parts.append(part)
+        # constructs the final full regex pattern
         path_regex = "^/" + "/".join(regex_parts) + "$"
         def decorator(func):
             self.routes.append((method, path_regex, param_names, func))
